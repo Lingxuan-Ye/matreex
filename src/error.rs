@@ -22,9 +22,6 @@ pub enum Error {
     /// lengths.
     LengthInconsistent,
 
-    /// Error when the index is out of bounds.
-    IndexOutOfBounds,
-
     /// Error when the shapes of two matrices are not conformable for the intended
     /// operation.
     ShapeNotConformable,
@@ -36,7 +33,6 @@ impl core::fmt::Display for Error {
             Self::SizeOverflow => "size overflow",
             Self::CapacityOverflow => "capacity overflow",
             Self::LengthInconsistent => "length inconsistent",
-            Self::IndexOutOfBounds => "index out of bounds",
             Self::ShapeNotConformable => "shape not conformable",
         };
         f.write_str(content)
@@ -44,3 +40,8 @@ impl core::fmt::Display for Error {
 }
 
 impl core::error::Error for Error {}
+
+/// Panics with an index out of bounds message.
+pub(crate) const fn index_out_of_bounds() -> ! {
+    panic!("index out of bounds");
+}

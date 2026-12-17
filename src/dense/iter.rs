@@ -1,7 +1,6 @@
 use self::iter_mut::IterVectorsMut;
 use super::Matrix;
 use super::order::{Order, OrderKind};
-use crate::error::{Error, Result};
 use crate::index::Index;
 use core::iter::{Skip, StepBy, Take};
 use core::slice::{Iter, IterMut};
@@ -140,11 +139,7 @@ where
         }
     }
 
-    /// Returns an iterator over the elements of the nth row.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
+    /// Returns an iterator over the elements of the nth row, if in bounds.
     ///
     /// # Examples
     ///
@@ -153,32 +148,26 @@ where
     ///
     /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
     ///
-    /// let mut row_0 = matrix.iter_nth_row(0)?;
+    /// let mut row_0 = matrix.iter_nth_row(0).unwrap();
     /// assert_eq!(row_0.next(), Some(&1));
     /// assert_eq!(row_0.next(), Some(&2));
     /// assert_eq!(row_0.next(), Some(&3));
     /// assert_eq!(row_0.next(), None);
     ///
-    /// let mut row_1 = matrix.iter_nth_row(1)?;
+    /// let mut row_1 = matrix.iter_nth_row(1).unwrap();
     /// assert_eq!(row_1.next_back(), Some(&6));
     /// assert_eq!(row_1.next_back(), Some(&5));
     /// assert_eq!(row_1.next_back(), Some(&4));
     /// assert_eq!(row_1.next_back(), None);
-    /// #
-    /// # Ok::<(), matreex::Error>(())
     /// ```
-    pub fn iter_nth_row(&self, n: usize) -> Result<impl ExactSizeDoubleEndedIterator<Item = &T>> {
+    pub fn iter_nth_row(&self, n: usize) -> Option<impl ExactSizeDoubleEndedIterator<Item = &T>> {
         match O::KIND {
             OrderKind::RowMajor => self.iter_nth_major_axis_vector(n),
             OrderKind::ColMajor => self.iter_nth_minor_axis_vector(n),
         }
     }
 
-    /// Returns an iterator over the elements of the nth column.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
+    /// Returns an iterator over the elements of the nth column, if in bounds.
     ///
     /// # Examples
     ///
@@ -187,35 +176,30 @@ where
     ///
     /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
     ///
-    /// let mut col_0 = matrix.iter_nth_col(0)?;
+    /// let mut col_0 = matrix.iter_nth_col(0).unwrap();
     /// assert_eq!(col_0.next(), Some(&1));
     /// assert_eq!(col_0.next(), Some(&4));
     /// assert_eq!(col_0.next(), None);
     ///
-    /// let mut col_1 = matrix.iter_nth_col(1)?;
+    /// let mut col_1 = matrix.iter_nth_col(1).unwrap();
     /// assert_eq!(col_1.next(), Some(&2));
     /// assert_eq!(col_1.next(), Some(&5));
     /// assert_eq!(col_1.next(), None);
     ///
-    /// let mut col_2 = matrix.iter_nth_col(2)?;
+    /// let mut col_2 = matrix.iter_nth_col(2).unwrap();
     /// assert_eq!(col_2.next_back(), Some(&6));
     /// assert_eq!(col_2.next_back(), Some(&3));
     /// assert_eq!(col_2.next_back(), None);
-    /// #
-    /// # Ok::<(), matreex::Error>(())
     /// ```
-    pub fn iter_nth_col(&self, n: usize) -> Result<impl ExactSizeDoubleEndedIterator<Item = &T>> {
+    pub fn iter_nth_col(&self, n: usize) -> Option<impl ExactSizeDoubleEndedIterator<Item = &T>> {
         match O::KIND {
             OrderKind::RowMajor => self.iter_nth_minor_axis_vector(n),
             OrderKind::ColMajor => self.iter_nth_major_axis_vector(n),
         }
     }
 
-    /// Returns an iterator that allows modifying each element of the nth row.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
+    /// Returns an iterator that allows modifying each element of the nth row,
+    /// if in bounds.
     ///
     /// # Examples
     ///
@@ -223,28 +207,23 @@ where
     /// use matreex::matrix;
     ///
     /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
-    /// for element in matrix.iter_nth_row_mut(1)? {
+    /// for element in matrix.iter_nth_row_mut(1).unwrap() {
     ///    *element += 2;
     /// }
     /// assert_eq!(matrix, matrix![[1, 2, 3], [6, 7, 8]]);
-    /// #
-    /// # Ok::<(), matreex::Error>(())
     /// ```
     pub fn iter_nth_row_mut(
         &mut self,
         n: usize,
-    ) -> Result<impl ExactSizeDoubleEndedIterator<Item = &mut T>> {
+    ) -> Option<impl ExactSizeDoubleEndedIterator<Item = &mut T>> {
         match O::KIND {
             OrderKind::RowMajor => self.iter_nth_major_axis_vector_mut(n),
             OrderKind::ColMajor => self.iter_nth_minor_axis_vector_mut(n),
         }
     }
 
-    /// Returns an iterator that allows modifying each element of the nth column.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
+    /// Returns an iterator that allows modifying each element of the nth column,
+    /// if in bounds.
     ///
     /// # Examples
     ///
@@ -252,17 +231,15 @@ where
     /// use matreex::matrix;
     ///
     /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
-    /// for element in matrix.iter_nth_col_mut(1)? {
+    /// for element in matrix.iter_nth_col_mut(1).unwrap() {
     ///    *element += 2;
     /// }
     /// assert_eq!(matrix, matrix![[1, 4, 3], [4, 7, 6]]);
-    /// #
-    /// # Ok::<(), matreex::Error>(())
     /// ```
     pub fn iter_nth_col_mut(
         &mut self,
         n: usize,
-    ) -> Result<impl ExactSizeDoubleEndedIterator<Item = &mut T>> {
+    ) -> Option<impl ExactSizeDoubleEndedIterator<Item = &mut T>> {
         match O::KIND {
             OrderKind::RowMajor => self.iter_nth_minor_axis_vector_mut(n),
             OrderKind::ColMajor => self.iter_nth_major_axis_vector_mut(n),
@@ -425,63 +402,49 @@ impl<T, O> Matrix<T, O>
 where
     O: Order,
 {
-    /// Returns an iterator over the elements of the nth major-axis vector.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
-    fn iter_nth_major_axis_vector(&self, n: usize) -> Result<Take<StepBy<Skip<Iter<'_, T>>>>> {
+    /// Returns an iterator over the elements of the nth major-axis vector, if in
+    /// bounds.
+    fn iter_nth_major_axis_vector(&self, n: usize) -> Option<Take<StepBy<Skip<Iter<'_, T>>>>> {
         if n >= self.major() {
-            Err(Error::IndexOutOfBounds)
+            None
         } else {
-            Ok(self.iter_nth_major_axis_vector_unchecked(n))
+            Some(self.iter_nth_major_axis_vector_unchecked(n))
         }
     }
 
-    /// Returns an iterator over the elements of the nth minor-axis vector.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
-    fn iter_nth_minor_axis_vector(&self, n: usize) -> Result<Take<StepBy<Skip<Iter<'_, T>>>>> {
+    /// Returns an iterator over the elements of the nth minor-axis vector, if in
+    /// bounds.
+    fn iter_nth_minor_axis_vector(&self, n: usize) -> Option<Take<StepBy<Skip<Iter<'_, T>>>>> {
         if n >= self.minor() {
-            Err(Error::IndexOutOfBounds)
+            None
         } else {
-            Ok(self.iter_nth_minor_axis_vector_unchecked(n))
+            Some(self.iter_nth_minor_axis_vector_unchecked(n))
         }
     }
 
     /// Returns an iterator that allows modifying each element of the nth major-axis
-    /// vector.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
+    /// vector, if in bounds.
     fn iter_nth_major_axis_vector_mut(
         &mut self,
         n: usize,
-    ) -> Result<Take<StepBy<Skip<IterMut<'_, T>>>>> {
+    ) -> Option<Take<StepBy<Skip<IterMut<'_, T>>>>> {
         if n >= self.major() {
-            Err(Error::IndexOutOfBounds)
+            None
         } else {
-            Ok(self.iter_nth_major_axis_vector_unchecked_mut(n))
+            Some(self.iter_nth_major_axis_vector_unchecked_mut(n))
         }
     }
 
     /// Returns an iterator that allows modifying each element of the nth minor-axis
-    /// vector.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::IndexOutOfBounds`] if the index is out of bounds.
+    /// vector, if in bounds.
     fn iter_nth_minor_axis_vector_mut(
         &mut self,
         n: usize,
-    ) -> Result<Take<StepBy<Skip<IterMut<'_, T>>>>> {
+    ) -> Option<Take<StepBy<Skip<IterMut<'_, T>>>>> {
         if n >= self.minor() {
-            Err(Error::IndexOutOfBounds)
+            None
         } else {
-            Ok(self.iter_nth_minor_axis_vector_unchecked_mut(n))
+            Some(self.iter_nth_minor_axis_vector_unchecked_mut(n))
         }
     }
 
@@ -534,7 +497,6 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::{dispatch_unary, matrix};
 
     #[test]
@@ -651,72 +613,62 @@ mod tests {
     }
 
     #[test]
-    fn test_iter_nth_row() -> Result<()> {
+    fn test_iter_nth_row() {
         dispatch_unary! {{
             let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
 
-            let mut row_0 = matrix.iter_nth_row(0)?;
+            let mut row_0 = matrix.iter_nth_row(0).unwrap();
             assert_eq!(row_0.next(), Some(&1));
             assert_eq!(row_0.next(), Some(&2));
             assert_eq!(row_0.next(), Some(&3));
             assert_eq!(row_0.next(), None);
 
-            let mut row_1 = matrix.iter_nth_row(1)?;
+            let mut row_1 = matrix.iter_nth_row(1).unwrap();
             assert_eq!(row_1.next_back(), Some(&6));
             assert_eq!(row_1.next_back(), Some(&5));
             assert_eq!(row_1.next_back(), Some(&4));
             assert_eq!(row_1.next_back(), None);
 
-            assert!(matches!(
-                matrix.iter_nth_row(2),
-                Err(Error::IndexOutOfBounds)
-            ));
+            assert!(matrix.iter_nth_row(2).is_none());
         }}
-
-        Ok(())
     }
 
     #[test]
-    fn test_iter_nth_col() -> Result<()> {
+    fn test_iter_nth_col() {
         dispatch_unary! {{
             let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
 
-            let mut col_0 = matrix.iter_nth_col(0)?;
+            let mut col_0 = matrix.iter_nth_col(0).unwrap();
             assert_eq!(col_0.next(), Some(&1));
             assert_eq!(col_0.next(), Some(&4));
             assert_eq!(col_0.next(), None);
 
-            let mut col_1 = matrix.iter_nth_col(1)?;
+            let mut col_1 = matrix.iter_nth_col(1).unwrap();
             assert_eq!(col_1.next(), Some(&2));
             assert_eq!(col_1.next(), Some(&5));
             assert_eq!(col_1.next(), None);
 
-            let mut col_2 = matrix.iter_nth_col(2)?;
+            let mut col_2 = matrix.iter_nth_col(2).unwrap();
             assert_eq!(col_2.next_back(), Some(&6));
             assert_eq!(col_2.next_back(), Some(&3));
             assert_eq!(col_2.next_back(), None);
 
-            assert!(matches!(
-                matrix.iter_nth_col(3),
-                Err(Error::IndexOutOfBounds)
-            ));
+            assert!(matrix.iter_nth_col(3).is_none());
         }}
-
-        Ok(())
     }
 
     #[test]
-    fn test_iter_nth_row_mut() -> Result<()> {
+    fn test_iter_nth_row_mut() {
         dispatch_unary! {{
             let mut matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
             let mut count = 0;
 
-            let row_0 = matrix.iter_nth_row_mut(0)?;
+            let row_0 = matrix.iter_nth_row_mut(0).unwrap();
             for element in row_0 {
                 count += 1;
                 *element += count;
             }
-            let row_1 = matrix.iter_nth_row_mut(1)?;
+            let row_1 = matrix.iter_nth_row_mut(1).unwrap();
             for element in row_1 {
                 count += 1;
                 *element += count;
@@ -724,12 +676,12 @@ mod tests {
             let expected = matrix![[2, 4, 6], [8, 10, 12]];
             assert_eq!(matrix, expected);
 
-            let row_1 = matrix.iter_nth_row_mut(1)?;
+            let row_1 = matrix.iter_nth_row_mut(1).unwrap();
             for element in row_1.rev() {
                 *element -= count;
                 count -= 1;
             }
-            let row_0 = matrix.iter_nth_row_mut(0)?;
+            let row_0 = matrix.iter_nth_row_mut(0).unwrap();
             for element in row_0.rev() {
                 *element -= count;
                 count -= 1;
@@ -737,36 +689,31 @@ mod tests {
             let expected = matrix![[1, 2, 3], [4, 5, 6]];
             assert_eq!(matrix, expected);
 
-            assert!(matches!(
-                matrix.iter_nth_row_mut(2),
-                Err(Error::IndexOutOfBounds)
-            ));
+            assert!(matrix.iter_nth_row_mut(2).is_none());
 
             let mut matrix = matrix![[0; 0]; 2].with_order::<O>();
-            let mut row_0 = matrix.iter_nth_row_mut(0)?;
+            let mut row_0 = matrix.iter_nth_row_mut(0).unwrap();
             assert_eq!(row_0.next(), None);
         }}
-
-        Ok(())
     }
 
     #[test]
-    fn test_iter_nth_col_mut() -> Result<()> {
+    fn test_iter_nth_col_mut() {
         dispatch_unary! {{
             let mut matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
             let mut count = 0;
 
-            let col_0 = matrix.iter_nth_col_mut(0)?;
+            let col_0 = matrix.iter_nth_col_mut(0).unwrap();
             for element in col_0 {
                 count += 1;
                 *element += count;
             }
-            let col_1 = matrix.iter_nth_col_mut(1)?;
+            let col_1 = matrix.iter_nth_col_mut(1).unwrap();
             for element in col_1 {
                 count += 1;
                 *element += count;
             }
-            let col_2 = matrix.iter_nth_col_mut(2)?;
+            let col_2 = matrix.iter_nth_col_mut(2).unwrap();
             for element in col_2 {
                 count += 1;
                 *element += count;
@@ -774,17 +721,17 @@ mod tests {
             let expected = matrix![[2, 5, 8], [6, 9, 12]];
             assert_eq!(matrix, expected);
 
-            let col_2 = matrix.iter_nth_col_mut(2)?;
+            let col_2 = matrix.iter_nth_col_mut(2).unwrap();
             for element in col_2.rev() {
                 *element -= count;
                 count -= 1;
             }
-            let col_1 = matrix.iter_nth_col_mut(1)?;
+            let col_1 = matrix.iter_nth_col_mut(1).unwrap();
             for element in col_1.rev() {
                 *element -= count;
                 count -= 1;
             }
-            let col_0 = matrix.iter_nth_col_mut(0)?;
+            let col_0 = matrix.iter_nth_col_mut(0).unwrap();
             for element in col_0.rev() {
                 *element -= count;
                 count -= 1;
@@ -792,17 +739,12 @@ mod tests {
             let expected = matrix![[1, 2, 3], [4, 5, 6]];
             assert_eq!(matrix, expected);
 
-            assert!(matches!(
-                matrix.iter_nth_col_mut(3),
-                Err(Error::IndexOutOfBounds)
-            ));
+            assert!(matrix.iter_nth_col_mut(3).is_none());
 
             let mut matrix = matrix![[0; 3]; 0].with_order::<O>();
-            let mut col_0 = matrix.iter_nth_col_mut(0)?;
+            let mut col_0 = matrix.iter_nth_col_mut(0).unwrap();
             assert_eq!(col_0.next(), None);
         }}
-
-        Ok(())
     }
 
     #[test]

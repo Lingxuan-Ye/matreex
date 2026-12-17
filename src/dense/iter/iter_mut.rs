@@ -1,6 +1,5 @@
 use super::super::Matrix;
 use super::super::order::Order;
-use crate::error::{Error, Result};
 use core::iter::FusedIterator;
 use core::marker::PhantomData;
 use core::num::NonZero;
@@ -327,7 +326,7 @@ impl<'a, T> IterNthVectorMut<'a, T> {
     pub(super) const fn over_major_axis_vector<O>(
         matrix: &'a mut Matrix<T, O>,
         n: usize,
-    ) -> Result<Self>
+    ) -> Option<Self>
     where
         O: Order,
     {
@@ -339,7 +338,7 @@ impl<'a, T> IterNthVectorMut<'a, T> {
         let vector_stride = matrix_stride.minor();
 
         if n >= axis_len {
-            return Err(Error::IndexOutOfBounds);
+            return None;
         }
 
         let ptr = if size_of::<T>() == 0 {
@@ -358,7 +357,7 @@ impl<'a, T> IterNthVectorMut<'a, T> {
         // empty. In this case, since `axis_len > n >= 0`, `vector_len` must be `0`.
         // Therefore, the iterator is empty and the dangling pointer will never be
         // dereferenced.
-        Ok(unsafe { Self::new(ptr, vector_len, vector_stride) })
+        Some(unsafe { Self::new(ptr, vector_len, vector_stride) })
     }
 
     /// This is an alternative to [`Matrix::iter_nth_minor_axis_vector_mut`],
@@ -367,7 +366,7 @@ impl<'a, T> IterNthVectorMut<'a, T> {
     pub(super) const fn over_minor_axis_vector<O>(
         matrix: &'a mut Matrix<T, O>,
         n: usize,
-    ) -> Result<Self>
+    ) -> Option<Self>
     where
         O: Order,
     {
@@ -379,7 +378,7 @@ impl<'a, T> IterNthVectorMut<'a, T> {
         let vector_stride = matrix_stride.major();
 
         if n >= axis_len {
-            return Err(Error::IndexOutOfBounds);
+            return None;
         }
 
         let ptr = if size_of::<T>() == 0 || vector_len == 0 {
@@ -396,7 +395,7 @@ impl<'a, T> IterNthVectorMut<'a, T> {
         // empty. In this case, since `axis_len > n >= 0`, `vector_len` must be `0`.
         // Therefore, the iterator is empty and the dangling pointer will never be
         // dereferenced.
-        Ok(unsafe { Self::new(ptr, vector_len, vector_stride) })
+        Some(unsafe { Self::new(ptr, vector_len, vector_stride) })
     }
 
     const unsafe fn new(ptr: NonNull<T>, len: usize, stride: NonZero<usize>) -> Self {
@@ -653,6 +652,7 @@ mod tests {
 
     use super::*;
     use crate::Matrix;
+    use crate::error::Result;
     use crate::index::Index;
     use crate::shape::Shape;
 
@@ -1338,7 +1338,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
 
                 assert_eq!(iter.len(), shape.ncols);
 
@@ -1352,9 +1352,7 @@ mod tests {
                 assert_eq!(iter.len(), 0);
             }
 
-            let error =
-                IterNthVectorMut::over_major_axis_vector(&mut matrix, shape.nrows).unwrap_err();
-            assert_eq!(error, Error::IndexOutOfBounds);
+            assert!(IterNthVectorMut::over_major_axis_vector(&mut matrix, shape.nrows).is_none());
 
             let expected = Matrix::from_fn(shape, |index| index)?;
             assert_eq!(matrix, expected);
@@ -1365,7 +1363,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
 
                 assert_eq!(iter.len(), shape.nrows);
 
@@ -1379,9 +1377,7 @@ mod tests {
                 assert_eq!(iter.len(), 0);
             }
 
-            let error =
-                IterNthVectorMut::over_minor_axis_vector(&mut matrix, shape.ncols).unwrap_err();
-            assert_eq!(error, Error::IndexOutOfBounds);
+            assert!(IterNthVectorMut::over_minor_axis_vector(&mut matrix, shape.ncols).is_none());
 
             let expected = Matrix::from_fn(shape, |index| index)?;
             assert_eq!(matrix, expected);
@@ -1392,14 +1388,12 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert_eq!(iter.len(), shape.ncols);
                 assert!(iter.next().is_none());
             }
 
-            let error =
-                IterNthVectorMut::over_major_axis_vector(&mut matrix, shape.nrows).unwrap_err();
-            assert_eq!(error, Error::IndexOutOfBounds);
+            assert!(IterNthVectorMut::over_major_axis_vector(&mut matrix, shape.nrows).is_none());
         }
 
         {
@@ -1407,14 +1401,12 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert_eq!(iter.len(), shape.nrows);
                 assert!(iter.next().is_none());
             }
 
-            let error =
-                IterNthVectorMut::over_minor_axis_vector(&mut matrix, shape.ncols).unwrap_err();
-            assert_eq!(error, Error::IndexOutOfBounds);
+            assert!(IterNthVectorMut::over_minor_axis_vector(&mut matrix, shape.ncols).is_none());
         }
 
         {
@@ -1422,7 +1414,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
 
                 assert_eq!(iter.len(), shape.ncols);
 
@@ -1435,9 +1427,7 @@ mod tests {
                 assert_eq!(iter.len(), 0);
             }
 
-            let error =
-                IterNthVectorMut::over_major_axis_vector(&mut matrix, shape.nrows).unwrap_err();
-            assert_eq!(error, Error::IndexOutOfBounds);
+            assert!(IterNthVectorMut::over_major_axis_vector(&mut matrix, shape.nrows).is_none());
         }
 
         {
@@ -1445,7 +1435,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
 
                 assert_eq!(iter.len(), shape.nrows);
 
@@ -1458,9 +1448,7 @@ mod tests {
                 assert_eq!(iter.len(), 0);
             }
 
-            let error =
-                IterNthVectorMut::over_minor_axis_vector(&mut matrix, shape.ncols).unwrap_err();
-            assert_eq!(error, Error::IndexOutOfBounds);
+            assert!(IterNthVectorMut::over_minor_axis_vector(&mut matrix, shape.ncols).is_none());
         }
 
         Ok(())
@@ -1474,7 +1462,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
 
                 for col in 0..shape.ncols {
                     let element = iter.nth(0).unwrap();
@@ -1493,7 +1481,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
 
                 for row in 0..shape.nrows {
                     let element = iter.nth(0).unwrap();
@@ -1513,12 +1501,13 @@ mod tests {
 
             for row in 0..shape.nrows {
                 for col in 0..shape.ncols {
-                    let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                    let mut iter =
+                        IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                     let element = iter.nth(col).unwrap();
                     *element = Index::new(row, col);
                 }
 
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert!(iter.nth(shape.ncols).is_none());
             }
 
@@ -1532,12 +1521,13 @@ mod tests {
 
             for col in 0..shape.ncols {
                 for row in 0..shape.nrows {
-                    let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                    let mut iter =
+                        IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                     let element = iter.nth(row).unwrap();
                     *element = Index::new(row, col);
                 }
 
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert!(iter.nth(shape.nrows).is_none());
             }
 
@@ -1550,7 +1540,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert!(iter.nth(0).is_none());
             }
         }
@@ -1560,7 +1550,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert!(iter.nth(0).is_none());
             }
         }
@@ -1571,11 +1561,12 @@ mod tests {
 
             for row in 0..shape.nrows {
                 for col in 0..shape.ncols {
-                    let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                    let mut iter =
+                        IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                     assert!(iter.nth(col).is_some());
                 }
 
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert!(iter.nth(shape.ncols).is_none());
             }
         }
@@ -1586,11 +1577,12 @@ mod tests {
 
             for col in 0..shape.ncols {
                 for row in 0..shape.nrows {
-                    let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                    let mut iter =
+                        IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                     assert!(iter.nth(row).is_some());
                 }
 
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert!(iter.nth(shape.nrows).is_none());
             }
         }
@@ -1605,7 +1597,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 iter.fold(0, |col, element| {
                     *element = Index::new(row, col);
                     col + 1
@@ -1621,7 +1613,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 iter.fold(0, |row, element| {
                     *element = Index::new(row, col);
                     row + 1
@@ -1637,7 +1629,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 let iter_len = iter.fold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.ncols);
             }
@@ -1648,7 +1640,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 let iter_len = iter.fold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.nrows);
             }
@@ -1659,7 +1651,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 let iter_len = iter.fold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.ncols);
             }
@@ -1670,7 +1662,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 let iter_len = iter.fold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.nrows);
             }
@@ -1686,7 +1678,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
 
                 assert_eq!(iter.len(), shape.ncols);
 
@@ -1709,7 +1701,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
 
                 assert_eq!(iter.len(), shape.nrows);
 
@@ -1732,7 +1724,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert_eq!(iter.len(), shape.ncols);
                 assert!(iter.next_back().is_none());
             }
@@ -1743,7 +1735,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert_eq!(iter.len(), shape.nrows);
                 assert!(iter.next_back().is_none());
             }
@@ -1754,7 +1746,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
 
                 assert_eq!(iter.len(), shape.ncols);
 
@@ -1773,7 +1765,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
 
                 assert_eq!(iter.len(), shape.nrows);
 
@@ -1797,7 +1789,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
 
                 for col in (0..shape.ncols).rev() {
                     let element = iter.nth_back(0).unwrap();
@@ -1816,7 +1808,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
 
                 for row in (0..shape.nrows).rev() {
                     let element = iter.nth_back(0).unwrap();
@@ -1836,12 +1828,13 @@ mod tests {
 
             for row in 0..shape.nrows {
                 for col in 0..shape.ncols {
-                    let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                    let mut iter =
+                        IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                     let element = iter.nth_back(shape.ncols - 1 - col).unwrap();
                     *element = Index::new(row, col);
                 }
 
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert!(iter.nth_back(shape.ncols).is_none());
             }
 
@@ -1855,12 +1848,13 @@ mod tests {
 
             for col in 0..shape.ncols {
                 for row in 0..shape.nrows {
-                    let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                    let mut iter =
+                        IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                     let element = iter.nth_back(shape.nrows - 1 - row).unwrap();
                     *element = Index::new(row, col);
                 }
 
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert!(iter.nth_back(shape.nrows).is_none());
             }
 
@@ -1873,7 +1867,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert!(iter.nth_back(0).is_none());
             }
         }
@@ -1883,7 +1877,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert!(iter.nth_back(0).is_none());
             }
         }
@@ -1894,11 +1888,12 @@ mod tests {
 
             for row in 0..shape.nrows {
                 for col in 0..shape.ncols {
-                    let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                    let mut iter =
+                        IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                     assert!(iter.nth_back(col).is_some());
                 }
 
-                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let mut iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 assert!(iter.nth_back(shape.ncols).is_none());
             }
         }
@@ -1909,11 +1904,12 @@ mod tests {
 
             for col in 0..shape.ncols {
                 for row in 0..shape.nrows {
-                    let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                    let mut iter =
+                        IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                     assert!(iter.nth_back(row).is_some());
                 }
 
-                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let mut iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 assert!(iter.nth_back(shape.nrows).is_none());
             }
         }
@@ -1928,7 +1924,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 iter.rfold(shape.ncols - 1, |col, element| {
                     *element = Index::new(row, col);
                     col.saturating_sub(1)
@@ -1944,7 +1940,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
 
                 iter.rfold(shape.nrows - 1, |row, element| {
                     *element = Index::new(row, col);
@@ -1961,7 +1957,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 let iter_len = iter.rfold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.ncols);
             }
@@ -1972,7 +1968,7 @@ mod tests {
             let mut matrix = Matrix::<Index>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 let iter_len = iter.rfold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.nrows);
             }
@@ -1983,7 +1979,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for row in 0..shape.nrows {
-                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row)?;
+                let iter = IterNthVectorMut::over_major_axis_vector(&mut matrix, row).unwrap();
                 let iter_len = iter.rfold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.ncols);
             }
@@ -1994,7 +1990,7 @@ mod tests {
             let mut matrix = Matrix::<()>::from_default(shape)?;
 
             for col in 0..shape.ncols {
-                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col)?;
+                let iter = IterNthVectorMut::over_minor_axis_vector(&mut matrix, col).unwrap();
                 let iter_len = iter.rfold(0, |iter_len, _| iter_len + 1);
                 assert_eq!(iter_len, shape.nrows);
             }

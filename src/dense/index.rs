@@ -3,7 +3,7 @@
 use super::Matrix;
 use super::layout::Stride;
 use super::order::{Order, OrderKind};
-use crate::error::Error;
+use crate::error;
 use crate::index::{AsIndex, Index, WrappingIndex};
 
 impl<T, O> Matrix<T, O>
@@ -122,7 +122,7 @@ where
 
     fn index(&self, index: I) -> &Self::Output {
         match self.get(index) {
-            None => panic!("{}", Error::IndexOutOfBounds),
+            None => error::index_out_of_bounds(),
             Some(output) => output,
         }
     }
@@ -135,7 +135,7 @@ where
 {
     fn index_mut(&mut self, index: I) -> &mut Self::Output {
         match self.get_mut(index) {
-            None => panic!("{}", Error::IndexOutOfBounds),
+            None => error::index_out_of_bounds(),
             Some(output) => output,
         }
     }
