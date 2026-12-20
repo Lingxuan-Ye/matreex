@@ -147,15 +147,12 @@ where
 ///
 /// Implementations of this trait have to promise that:
 ///
-/// - If the argument to [`get_unchecked`] or [`get_unchecked_mut`] is a safe
-///   reference, then so is the result.
-///
-/// - If any default implementation of [`get`] or [`get_mut`] is used, then
-///   [`is_out_of_bounds`] is implemented correctly.
+/// - If [`is_out_of_bounds`] returns `false` and the argument to [`get_unchecked`]
+///   or [`get_unchecked_mut`] is a safe reference, then the result is also a safe
+///   reference.
+/// - None of the methods mutate the matrix.
 ///
 /// [`is_out_of_bounds`]: MatrixIndex::is_out_of_bounds
-/// [`get`]: MatrixIndex::get
-/// [`get_mut`]: MatrixIndex::get_mut
 /// [`get_unchecked`]: MatrixIndex::get_unchecked
 /// [`get_unchecked_mut`]: MatrixIndex::get_unchecked_mut
 pub unsafe trait MatrixIndex<T, O>: Sized
@@ -163,7 +160,7 @@ where
     O: Order,
 {
     /// The output type returned by methods.
-    type Output;
+    type Output: ?Sized;
 
     /// Returns `true` if the index is out of bounds for the given matrix.
     fn is_out_of_bounds(&self, matrix: &Matrix<T, O>) -> bool;
@@ -171,26 +168,29 @@ where
     /// Returns a shared reference to the output at this location, if in bounds.
     fn get(self, matrix: &Matrix<T, O>) -> Option<&Self::Output> {
         if self.is_out_of_bounds(matrix) {
-            return None;
+            None
+        } else {
+            Some(unsafe { &*self.get_unchecked(matrix) })
         }
-        unsafe { Some(&*self.get_unchecked(matrix)) }
     }
 
     /// Returns a mutable reference to the output at this location, if in bounds.
     fn get_mut(self, matrix: &mut Matrix<T, O>) -> Option<&mut Self::Output> {
         if self.is_out_of_bounds(matrix) {
-            return None;
+            None
+        } else {
+            Some(unsafe { &mut *self.get_unchecked_mut(matrix) })
         }
-        unsafe { Some(&mut *self.get_unchecked_mut(matrix)) }
     }
 
-    /// Returns a pointer to the output at this location, without performing any
-    /// bounds checking.
+    /// Returns a const pointer to the output at this location, without performing
+    /// any bounds checking.
     ///
     /// # Safety
     ///
-    /// Calling this method with an out-of-bounds index or a dangling matrix pointer
-    /// is *[undefined behavior]* even if the resulting pointer is not used.
+    /// Calling this method with an out-of-bounds index or a matrix pointer that is
+    /// not convertible to a shared reference is *[undefined behavior]* even if the
+    /// resulting pointer is not used.
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     unsafe fn get_unchecked(self, matrix: *const Matrix<T, O>) -> *const Self::Output;
@@ -200,8 +200,9 @@ where
     ///
     /// # Safety
     ///
-    /// Calling this method with an out-of-bounds index or a dangling matrix pointer
-    /// is *[undefined behavior]* even if the resulting pointer is not used.
+    /// Calling this method with an out-of-bounds index or a matrix pointer that is
+    /// not convertible to a mutable reference is *[undefined behavior]* even if the
+    /// resulting pointer is not used.
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     unsafe fn get_unchecked_mut(self, matrix: *mut Matrix<T, O>) -> *mut Self::Output;
@@ -219,8 +220,8 @@ where
         self.row() >= shape.nrows || self.col() >= shape.ncols
     }
 
-    /// Returns a pointer to the output at this location, without performing any
-    /// bounds checking.
+    /// Returns a const pointer to the output at this location, without performing
+    /// any bounds checking.
     ///
     /// # Panics
     ///
@@ -230,8 +231,9 @@ where
     ///
     /// # Safety
     ///
-    /// Calling this method with an out-of-bounds index or a dangling matrix pointer
-    /// is *[undefined behavior]* even if the resulting pointer is not used.
+    /// Calling this method with an out-of-bounds index or a matrix pointer that is
+    /// not convertible to a shared reference is *[undefined behavior]* even if the
+    /// resulting pointer is not used.
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     unsafe fn get_unchecked(self, matrix: *const Matrix<T, O>) -> *const Self::Output {
@@ -252,8 +254,9 @@ where
     ///
     /// # Safety
     ///
-    /// Calling this method with an out-of-bounds index or a dangling matrix pointer
-    /// is *[undefined behavior]* even if the resulting pointer is not used.
+    /// Calling this method with an out-of-bounds index or a matrix pointer that is
+    /// not convertible to a mutable reference is *[undefined behavior]* even if the
+    /// resulting pointer is not used.
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     unsafe fn get_unchecked_mut(self, matrix: *mut Matrix<T, O>) -> *mut Self::Output {
@@ -279,8 +282,8 @@ where
         matrix.is_empty()
     }
 
-    /// Returns a pointer to the output at this location, without performing any
-    /// bounds checking.
+    /// Returns a const pointer to the output at this location, without performing
+    /// any bounds checking.
     ///
     /// # Panics
     ///
@@ -288,11 +291,11 @@ where
     ///
     /// # Safety
     ///
-    /// Calling this method with a dangling matrix pointer is *[undefined behavior]*
-    /// even if the resulting pointer is not used.
+    /// Calling this method with a matrix pointer that is not convertible to a
+    /// shared reference is *[undefined behavior]* even if the resulting pointer
+    /// is not used.
     ///
-    /// If the matrix pointer is valid, this method is safe. An out-of-bounds index
-    /// only results in a panic.
+    /// An out-of-bounds index is safe and only results in a panic.
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     unsafe fn get_unchecked(self, matrix: *const Matrix<T, O>) -> *const Self::Output {
@@ -311,11 +314,11 @@ where
     ///
     /// # Safety
     ///
-    /// Calling this method with a dangling matrix pointer is *[undefined behavior]*
-    /// even if the resulting pointer is not used.
+    /// Calling this method with a matrix pointer that is not convertible to a
+    /// mutable reference is *[undefined behavior]* even if the resulting pointer
+    /// is not used.
     ///
-    /// If the matrix pointer is valid, this method is safe. An out-of-bounds index
-    /// only results in a panic.
+    /// An out-of-bounds index is safe and only results in a panic.
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     unsafe fn get_unchecked_mut(self, matrix: *mut Matrix<T, O>) -> *mut Self::Output {
