@@ -1,7 +1,6 @@
 use super::Matrix;
 use super::layout::Layout;
 use super::order::Order;
-use crate::error::Error::SizeMismatch;
 use alloc::vec::Vec;
 use core::fmt;
 use core::marker::PhantomData;
@@ -9,6 +8,7 @@ use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor}
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 const FIELDS: &[&str] = &["layout", "data"];
+const SIZE_MISMATCH: &str = "size mismatch";
 
 impl<T, O> Serialize for Matrix<T, O>
 where
@@ -65,7 +65,7 @@ where
             .ok_or_else(|| Error::invalid_length(1, &self))?;
 
         if layout.size() != data.len() {
-            Err(Error::custom(SizeMismatch))
+            Err(Error::custom(SIZE_MISMATCH))
         } else {
             Ok(Matrix { layout, data })
         }
@@ -99,7 +99,7 @@ where
         let data = data.ok_or_else(|| Error::missing_field("data"))?;
 
         if layout.size() != data.len() {
-            Err(Error::custom(SizeMismatch))
+            Err(Error::custom(SIZE_MISMATCH))
         } else {
             Ok(Matrix { layout, data })
         }
@@ -148,7 +148,6 @@ mod tests {
     use super::*;
     use crate::dense::order::{ColMajor, RowMajor};
     use crate::matrix;
-    use alloc::string::ToString;
     use serde_test::{Token, assert_de_tokens, assert_de_tokens_error, assert_ser_tokens};
 
     #[test]
@@ -228,8 +227,8 @@ mod tests {
             Token::SeqEnd,
             Token::SeqEnd,
         ];
-        assert_de_tokens_error::<Matrix<i32, RowMajor>>(&tokens, &SizeMismatch.to_string());
-        assert_de_tokens_error::<Matrix<i32, ColMajor>>(&tokens, &SizeMismatch.to_string());
+        assert_de_tokens_error::<Matrix<i32, RowMajor>>(&tokens, SIZE_MISMATCH);
+        assert_de_tokens_error::<Matrix<i32, ColMajor>>(&tokens, SIZE_MISMATCH);
     }
 
     #[test]
@@ -279,8 +278,8 @@ mod tests {
             Token::SeqEnd,
             Token::MapEnd,
         ];
-        assert_de_tokens_error::<Matrix<i32, RowMajor>>(&tokens, &SizeMismatch.to_string());
-        assert_de_tokens_error::<Matrix<i32, ColMajor>>(&tokens, &SizeMismatch.to_string());
+        assert_de_tokens_error::<Matrix<i32, RowMajor>>(&tokens, SIZE_MISMATCH);
+        assert_de_tokens_error::<Matrix<i32, ColMajor>>(&tokens, SIZE_MISMATCH);
     }
 
     #[test]
@@ -336,7 +335,7 @@ mod tests {
             Token::SeqEnd,
             Token::StructEnd,
         ];
-        assert_de_tokens_error::<Matrix<i32, RowMajor>>(&tokens, &SizeMismatch.to_string());
-        assert_de_tokens_error::<Matrix<i32, ColMajor>>(&tokens, &SizeMismatch.to_string());
+        assert_de_tokens_error::<Matrix<i32, RowMajor>>(&tokens, SIZE_MISMATCH);
+        assert_de_tokens_error::<Matrix<i32, ColMajor>>(&tokens, SIZE_MISMATCH);
     }
 }

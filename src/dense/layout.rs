@@ -3,7 +3,6 @@ use crate::error::{Error, Result};
 use crate::shape::{AsShape, Shape};
 use core::hash::{Hash, Hasher};
 use core::marker::PhantomData;
-use core::panic::{RefUnwindSafe, UnwindSafe};
 
 #[cfg(feature = "serde")]
 mod serde;
@@ -23,8 +22,8 @@ where
 {
     major: usize,
     minor: usize,
-    element: PhantomData<T>,
-    order: PhantomData<O>,
+    element: PhantomData<fn() -> T>,
+    order: PhantomData<fn() -> O>,
 }
 
 impl<T, O> Layout<T, O>
@@ -183,11 +182,14 @@ where
     }
 }
 
-unsafe impl<T, O> Send for Layout<T, O> where O: Order {}
-unsafe impl<T, O> Sync for Layout<T, O> where O: Order {}
-impl<T, O> Unpin for Layout<T, O> where O: Order {}
-impl<T, O> UnwindSafe for Layout<T, O> where O: Order {}
-impl<T, O> RefUnwindSafe for Layout<T, O> where O: Order {}
+impl<T, O> Default for Layout<T, O>
+where
+    O: Order,
+{
+    fn default() -> Self {
+        Self::new_unchecked(0, 0)
+    }
+}
 
 impl<T, O> Clone for Layout<T, O>
 where
@@ -199,15 +201,6 @@ where
 }
 
 impl<T, O> Copy for Layout<T, O> where O: Order {}
-
-impl<T, O> Default for Layout<T, O>
-where
-    O: Order,
-{
-    fn default() -> Self {
-        Self::new_unchecked(0, 0)
-    }
-}
 
 impl<T, O> Hash for Layout<T, O>
 where

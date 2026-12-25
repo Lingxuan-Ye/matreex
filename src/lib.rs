@@ -100,9 +100,6 @@ pub mod error;
 pub mod index;
 pub mod shape;
 
-#[cfg(feature = "parallel")]
-pub mod parallel;
-
 mod macros;
 
 #[cfg(test)]

@@ -2,7 +2,7 @@ use super::Matrix;
 use super::order::Order;
 use crate::error::Result;
 use crate::index::Index;
-use crate::parallel::*;
+use rayon::prelude::*;
 
 impl<T, O> Matrix<T, O>
 where
@@ -108,7 +108,7 @@ where
     ///
     /// ```
     /// use matreex::matrix;
-    /// use matreex::parallel::*;
+    /// use rayon::prelude::*;
     ///
     /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
     /// let sum = matrix.par_iter_elements().sum::<i32>();
@@ -127,7 +127,7 @@ where
     ///
     /// ```
     /// use matreex::matrix;
-    /// use matreex::parallel::*;
+    /// use rayon::prelude::*;
     ///
     /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
     /// matrix
@@ -149,7 +149,7 @@ where
     ///
     /// ```
     /// use matreex::matrix;
-    /// use matreex::parallel::*;
+    /// use rayon::prelude::*;
     ///
     /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
     /// let sum = matrix.into_par_iter_elements().sum::<i32>();
@@ -168,7 +168,7 @@ where
     ///
     /// ```
     /// use matreex::matrix;
-    /// use matreex::parallel::*;
+    /// use rayon::prelude::*;
     ///
     /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
     /// matrix
@@ -198,7 +198,7 @@ where
     ///
     /// ```
     /// use matreex::matrix;
-    /// use matreex::parallel::*;
+    /// use rayon::prelude::*;
     ///
     /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
     /// matrix
@@ -231,7 +231,7 @@ where
     ///
     /// ```
     /// use matreex::matrix;
-    /// use matreex::parallel::*;
+    /// use rayon::prelude::*;
     ///
     /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
     /// matrix

@@ -10,10 +10,6 @@ pub enum Error {
     /// Error when the size exceeds [`usize::MAX`].
     SizeOverflow,
 
-    /// Error when the size of the shape does not match the length of the underlying
-    /// data.
-    SizeMismatch,
-
     /// Error when attempting to allocate more than [`isize::MAX`] bytes of memory.
     ///
     /// See [`vec`] and *[The Rustonomicon]* for more information.
@@ -26,9 +22,6 @@ pub enum Error {
     /// lengths.
     LengthInconsistent,
 
-    /// Error when the index is out of bounds.
-    IndexOutOfBounds,
-
     /// Error when the shapes of two matrices are not conformable for the intended
     /// operation.
     ShapeNotConformable,
@@ -38,10 +31,8 @@ impl core::fmt::Display for Error {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let content = match self {
             Self::SizeOverflow => "size overflow",
-            Self::SizeMismatch => "size mismatch",
             Self::CapacityOverflow => "capacity overflow",
             Self::LengthInconsistent => "length inconsistent",
-            Self::IndexOutOfBounds => "index out of bounds",
             Self::ShapeNotConformable => "shape not conformable",
         };
         f.write_str(content)
@@ -49,3 +40,8 @@ impl core::fmt::Display for Error {
 }
 
 impl core::error::Error for Error {}
+
+/// Panics with an index out of bounds message.
+pub(crate) const fn index_out_of_bounds() -> ! {
+    panic!("index out of bounds");
+}
