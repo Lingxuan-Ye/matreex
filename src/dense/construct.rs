@@ -157,8 +157,8 @@ where
         let mut data = Vec::with_capacity(size);
         for index in 0..size {
             let index = Index::from_linear::<O>(index, stride);
-            let element = f(index);
-            data.push(element);
+            let value = f(index);
+            data.push(value);
         }
         Ok(Self { layout, data })
     }
