@@ -11,6 +11,7 @@ use core::ptr;
 
 impl<T, O> Matrix<T, O>
 where
+    T: Clone,
     O: Order,
 {
     /// Resizes the matrix to the specified shape, filling uninitialized parts with
@@ -42,7 +43,6 @@ where
     pub fn resize<S>(&mut self, shape: S, value: T) -> Result<&mut Self>
     where
         S: AsShape,
-        T: Clone,
     {
         // # Exception Safety
         //
@@ -469,7 +469,12 @@ where
 
         Ok(self)
     }
+}
 
+impl<T, O> Matrix<T, O>
+where
+    O: Order,
+{
     /// Resizes the matrix to the specified shape, filling uninitialized parts with
     /// values generated based on their corresponding indices.
     ///

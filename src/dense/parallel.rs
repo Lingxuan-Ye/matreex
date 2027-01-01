@@ -6,6 +6,7 @@ use rayon::prelude::*;
 
 impl<T, O> Matrix<T, O>
 where
+    T: Send,
     O: Order,
 {
     /// Applies a closure to each element in parallel, modifying the matrix
@@ -22,7 +23,6 @@ where
     /// ```
     pub fn par_apply<F>(&mut self, f: F) -> &mut Self
     where
-        T: Send,
         F: Fn(&mut T) + Send + Sync,
     {
         self.data.par_iter_mut().for_each(f);
@@ -54,7 +54,6 @@ where
     /// [`Error::CapacityOverflow`]: crate::error::Error::CapacityOverflow
     pub fn par_map<F, U>(self, f: F) -> Result<Matrix<U, O>>
     where
-        T: Send,
         F: Fn(T) -> U + Send + Sync,
         U: Send,
     {
@@ -62,7 +61,13 @@ where
         let data = self.data.into_par_iter().map(f).collect();
         Ok(Matrix { layout, data })
     }
+}
 
+impl<T, O> Matrix<T, O>
+where
+    T: Sync,
+    O: Order,
+{
     /// Applies a closure to each element in parallel, returning a new matrix with
     /// the results.
     ///
@@ -88,7 +93,6 @@ where
     /// [`Error::CapacityOverflow`]: crate::error::Error::CapacityOverflow
     pub fn par_map_ref<'a, F, U>(&'a self, f: F) -> Result<Matrix<U, O>>
     where
-        T: Sync,
         F: Fn(&'a T) -> U + Send + Sync,
         U: Send,
     {
@@ -100,6 +104,7 @@ where
 
 impl<T, O> Matrix<T, O>
 where
+    T: Sync,
     O: Order,
 {
     /// Returns a parallel iterator over the elements.
@@ -114,52 +119,8 @@ where
     /// let sum = matrix.par_iter_elements().sum::<i32>();
     /// assert_eq!(sum, 21);
     /// ```
-    pub fn par_iter_elements(&self) -> impl ParallelIterator<Item = &T>
-    where
-        T: Sync,
-    {
+    pub fn par_iter_elements(&self) -> impl ParallelIterator<Item = &T> {
         self.data.par_iter()
-    }
-
-    /// Returns a parallel iterator that allows modifying each element.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::matrix;
-    /// use rayon::prelude::*;
-    ///
-    /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
-    /// matrix
-    ///     .par_iter_elements_mut()
-    ///     .for_each(|element| *element += 2);
-    /// assert_eq!(matrix, matrix![[3, 4, 5], [6, 7, 8]]);
-    /// ```
-    pub fn par_iter_elements_mut(&mut self) -> impl ParallelIterator<Item = &mut T>
-    where
-        T: Send,
-    {
-        self.data.par_iter_mut()
-    }
-
-    /// Returns a parallel consuming iterator, that is, one that moves each element
-    /// out of the matrix.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::matrix;
-    /// use rayon::prelude::*;
-    ///
-    /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
-    /// let sum = matrix.into_par_iter_elements().sum::<i32>();
-    /// assert_eq!(sum, 21);
-    /// ```
-    pub fn into_par_iter_elements(self) -> impl ParallelIterator<Item = T>
-    where
-        T: Send,
-    {
-        self.data.into_par_iter()
     }
 
     /// Returns a parallel iterator over the elements along with their indices.
@@ -177,10 +138,7 @@ where
     ///         assert_eq!(element, &matrix[index]);
     ///     });
     /// ```
-    pub fn par_iter_elements_with_index(&self) -> impl ParallelIterator<Item = (Index, &T)>
-    where
-        T: Sync,
-    {
+    pub fn par_iter_elements_with_index(&self) -> impl ParallelIterator<Item = (Index, &T)> {
         let stride = self.stride();
         self.data
             .par_iter()
@@ -189,6 +147,30 @@ where
                 let index = Index::from_linear::<O>(index, stride);
                 (index, element)
             })
+    }
+}
+
+impl<T, O> Matrix<T, O>
+where
+    T: Send,
+    O: Order,
+{
+    /// Returns a parallel iterator that allows modifying each element.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::matrix;
+    /// use rayon::prelude::*;
+    ///
+    /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
+    /// matrix
+    ///     .par_iter_elements_mut()
+    ///     .for_each(|element| *element += 2);
+    /// assert_eq!(matrix, matrix![[3, 4, 5], [6, 7, 8]]);
+    /// ```
+    pub fn par_iter_elements_mut(&mut self) -> impl ParallelIterator<Item = &mut T> {
+        self.data.par_iter_mut()
     }
 
     /// Returns a parallel iterator that allows modifying each element along with
@@ -210,10 +192,7 @@ where
     /// ```
     pub fn par_iter_elements_mut_with_index(
         &mut self,
-    ) -> impl ParallelIterator<Item = (Index, &mut T)>
-    where
-        T: Send,
-    {
+    ) -> impl ParallelIterator<Item = (Index, &mut T)> {
         let stride = self.stride();
         self.data
             .par_iter_mut()
@@ -222,6 +201,23 @@ where
                 let index = Index::from_linear::<O>(index, stride);
                 (index, element)
             })
+    }
+
+    /// Returns a parallel consuming iterator, that is, one that moves each element
+    /// out of the matrix.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::matrix;
+    /// use rayon::prelude::*;
+    ///
+    /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
+    /// let sum = matrix.into_par_iter_elements().sum::<i32>();
+    /// assert_eq!(sum, 21);
+    /// ```
+    pub fn into_par_iter_elements(self) -> impl ParallelIterator<Item = T> {
+        self.data.into_par_iter()
     }
 
     /// Returns a parallel consuming iterator, that is, one that moves each element
@@ -241,10 +237,7 @@ where
     ///         assert_eq!(element, matrix[index]);
     ///     });
     /// ```
-    pub fn into_par_iter_elements_with_index(self) -> impl ParallelIterator<Item = (Index, T)>
-    where
-        T: Send,
-    {
+    pub fn into_par_iter_elements_with_index(self) -> impl ParallelIterator<Item = (Index, T)> {
         let stride = self.stride();
         self.data
             .into_par_iter()
@@ -322,28 +315,6 @@ mod tests {
     }
 
     #[test]
-    fn test_par_iter_elements_mut() {
-        dispatch_unary! {{
-            let mut matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
-            matrix
-                .par_iter_elements_mut()
-                .for_each(|element| *element += 2);
-            let expected = matrix![[3, 4, 5], [6, 7, 8]];
-            assert_eq!(matrix, expected);
-        }}
-    }
-
-    #[test]
-    fn test_into_par_iter_elements() {
-        dispatch_unary! {{
-            let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
-            let sum = matrix.into_par_iter_elements().sum::<i32>();
-            let expected = 21;
-            assert_eq!(sum, expected);
-        }}
-    }
-
-    #[test]
     fn test_par_iter_elements_with_index() {
         dispatch_unary! {{
             let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
@@ -360,6 +331,18 @@ mod tests {
             // Assert no panic from unraveling indices occurs.
             let matrix = matrix![[0; 3]; 0].with_order::<O>();
             matrix.par_iter_elements_with_index().for_each(|_| ());
+        }}
+    }
+
+    #[test]
+    fn test_par_iter_elements_mut() {
+        dispatch_unary! {{
+            let mut matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
+            matrix
+                .par_iter_elements_mut()
+                .for_each(|element| *element += 2);
+            let expected = matrix![[3, 4, 5], [6, 7, 8]];
+            assert_eq!(matrix, expected);
         }}
     }
 
@@ -382,6 +365,16 @@ mod tests {
             // Assert no panic from unraveling indices occurs.
             let mut matrix = matrix![[0; 3]; 0].with_order::<O>();
             matrix.par_iter_elements_mut_with_index().for_each(|_| ());
+        }}
+    }
+
+    #[test]
+    fn test_into_par_iter_elements() {
+        dispatch_unary! {{
+            let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
+            let sum = matrix.into_par_iter_elements().sum::<i32>();
+            let expected = 21;
+            assert_eq!(sum, expected);
         }}
     }
 
