@@ -265,45 +265,6 @@ where
         self.data.iter()
     }
 
-    /// Returns an iterator that allows modifying each element.
-    ///
-    /// # Notes
-    ///
-    /// Elements are iterated in storage order.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::matrix;
-    ///
-    /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
-    /// matrix.iter_elements_mut().for_each(|element| *element += 2);
-    /// assert_eq!(matrix, matrix![[3, 4, 5], [6, 7, 8]]);
-    /// ```
-    pub fn iter_elements_mut(&mut self) -> impl ExactSizeDoubleEndedIterator<Item = &mut T> {
-        self.data.iter_mut()
-    }
-
-    /// Returns a consuming iterator, that is, one that moves each element out of
-    /// the matrix.
-    ///
-    /// # Notes
-    ///
-    /// Elements are iterated in storage order.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::matrix;
-    ///
-    /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
-    /// let sum = matrix.into_iter_elements().sum::<i32>();
-    /// assert_eq!(sum, 21);
-    /// ```
-    pub fn into_iter_elements(self) -> impl ExactSizeDoubleEndedIterator<Item = T> {
-        self.data.into_iter()
-    }
-
     /// Returns an iterator over the elements along with their indices.
     ///
     /// # Notes
@@ -330,6 +291,25 @@ where
             let index = Index::from_linear::<O>(index, stride);
             (index, element)
         })
+    }
+
+    /// Returns an iterator that allows modifying each element.
+    ///
+    /// # Notes
+    ///
+    /// Elements are iterated in storage order.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::matrix;
+    ///
+    /// let mut matrix = matrix![[1, 2, 3], [4, 5, 6]];
+    /// matrix.iter_elements_mut().for_each(|element| *element += 2);
+    /// assert_eq!(matrix, matrix![[3, 4, 5], [6, 7, 8]]);
+    /// ```
+    pub fn iter_elements_mut(&mut self) -> impl ExactSizeDoubleEndedIterator<Item = &mut T> {
+        self.data.iter_mut()
     }
 
     /// Returns an iterator that allows modifying each element along with its index.
@@ -362,6 +342,26 @@ where
                 let index = Index::from_linear::<O>(index, stride);
                 (index, element)
             })
+    }
+
+    /// Returns a consuming iterator, that is, one that moves each element out of
+    /// the matrix.
+    ///
+    /// # Notes
+    ///
+    /// Elements are iterated in storage order.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::matrix;
+    ///
+    /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
+    /// let sum = matrix.into_iter_elements().sum::<i32>();
+    /// assert_eq!(sum, 21);
+    /// ```
+    pub fn into_iter_elements(self) -> impl ExactSizeDoubleEndedIterator<Item = T> {
+        self.data.into_iter()
     }
 
     /// Returns a consuming iterator, that is, one that moves each element out of
@@ -758,26 +758,6 @@ mod tests {
     }
 
     #[test]
-    fn test_iter_elements_mut() {
-        dispatch_unary! {{
-            let mut matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
-            matrix.iter_elements_mut().for_each(|element| *element += 2);
-            let expected = matrix![[3, 4, 5], [6, 7, 8]];
-            assert_eq!(matrix, expected);
-        }}
-    }
-
-    #[test]
-    fn test_into_iter_elements() {
-        dispatch_unary! {{
-            let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
-            let sum = matrix.into_iter_elements().sum::<i32>();
-            let expected = 21;
-            assert_eq!(sum, expected);
-        }}
-    }
-
-    #[test]
     fn test_iter_elements_with_index() {
         dispatch_unary! {{
             let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
@@ -794,6 +774,16 @@ mod tests {
             // Assert no panic from unraveling indices occurs.
             let matrix = matrix![[0; 3]; 0].with_order::<O>();
             matrix.iter_elements_with_index().for_each(|_| ());
+        }}
+    }
+
+    #[test]
+    fn test_iter_elements_mut() {
+        dispatch_unary! {{
+            let mut matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
+            matrix.iter_elements_mut().for_each(|element| *element += 2);
+            let expected = matrix![[3, 4, 5], [6, 7, 8]];
+            assert_eq!(matrix, expected);
         }}
     }
 
@@ -816,6 +806,16 @@ mod tests {
             // Assert no panic from unraveling indices occurs.
             let mut matrix = matrix![[0; 3]; 0].with_order::<O>();
             matrix.iter_elements_mut_with_index().for_each(|_| ());
+        }}
+    }
+
+    #[test]
+    fn test_into_iter_elements() {
+        dispatch_unary! {{
+            let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
+            let sum = matrix.into_iter_elements().sum::<i32>();
+            let expected = 21;
+            assert_eq!(sum, expected);
         }}
     }
 

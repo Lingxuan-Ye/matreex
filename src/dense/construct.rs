@@ -57,69 +57,6 @@ where
         Ok(Self { layout, data })
     }
 
-    /// Constructs a new [`Matrix<T, O>`] with the specified shape, filled with the
-    /// default value.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::SizeOverflow`] if the size of the shape exceeds [`usize::MAX`].
-    /// - [`Error::CapacityOverflow`] if the required capacity in bytes exceeds [`isize::MAX`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::{Matrix, matrix};
-    ///
-    /// let matrix = Matrix::<i32>::from_default((2, 3))?;
-    /// assert_eq!(matrix, matrix![[0, 0, 0], [0, 0, 0]]);
-    /// #
-    /// # Ok::<(), matreex::Error>(())
-    /// ```
-    ///
-    /// [`Error::SizeOverflow`]: crate::error::Error::SizeOverflow
-    /// [`Error::CapacityOverflow`]: crate::error::Error::CapacityOverflow
-    pub fn from_default<S>(shape: S) -> Result<Self>
-    where
-        S: AsShape,
-        T: Default,
-    {
-        let (layout, size) = Layout::from_shape(shape)?;
-        let mut data = Vec::with_capacity(size);
-        data.resize_with(size, T::default);
-        Ok(Self { layout, data })
-    }
-
-    /// Constructs a new [`Matrix<T, O>`] with the specified shape, filled with the
-    /// given value.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::SizeOverflow`] if the size of the shape exceeds [`usize::MAX`].
-    /// - [`Error::CapacityOverflow`] if the required capacity in bytes exceeds [`isize::MAX`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::{Matrix, matrix};
-    ///
-    /// let matrix = Matrix::from_value((2, 3), 0)?;
-    /// assert_eq!(matrix, matrix![[0, 0, 0], [0, 0, 0]]);
-    /// #
-    /// # Ok::<(), matreex::Error>(())
-    /// ```
-    ///
-    /// [`Error::SizeOverflow`]: crate::error::Error::SizeOverflow
-    /// [`Error::CapacityOverflow`]: crate::error::Error::CapacityOverflow
-    pub fn from_value<S>(shape: S, value: T) -> Result<Self>
-    where
-        S: AsShape,
-        T: Clone,
-    {
-        let (layout, size) = Layout::from_shape(shape)?;
-        let data = vec![value; size];
-        Ok(Self { layout, data })
-    }
-
     /// Constructs a new [`Matrix<T, O>`] with the specified shape, filled with
     /// values generated based on their corresponding indices.
     ///
@@ -157,9 +94,82 @@ where
         let mut data = Vec::with_capacity(size);
         for index in 0..size {
             let index = Index::from_linear::<O>(index, stride);
-            let element = f(index);
-            data.push(element);
+            let value = f(index);
+            data.push(value);
         }
+        Ok(Self { layout, data })
+    }
+}
+
+impl<T, O> Matrix<T, O>
+where
+    T: Clone,
+    O: Order,
+{
+    /// Constructs a new [`Matrix<T, O>`] with the specified shape, filled with the
+    /// given value.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::SizeOverflow`] if the size of the shape exceeds [`usize::MAX`].
+    /// - [`Error::CapacityOverflow`] if the required capacity in bytes exceeds [`isize::MAX`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::{Matrix, matrix};
+    ///
+    /// let matrix = Matrix::from_value((2, 3), 0)?;
+    /// assert_eq!(matrix, matrix![[0, 0, 0], [0, 0, 0]]);
+    /// #
+    /// # Ok::<(), matreex::Error>(())
+    /// ```
+    ///
+    /// [`Error::SizeOverflow`]: crate::error::Error::SizeOverflow
+    /// [`Error::CapacityOverflow`]: crate::error::Error::CapacityOverflow
+    pub fn from_value<S>(shape: S, value: T) -> Result<Self>
+    where
+        S: AsShape,
+    {
+        let (layout, size) = Layout::from_shape(shape)?;
+        let data = vec![value; size];
+        Ok(Self { layout, data })
+    }
+}
+
+impl<T, O> Matrix<T, O>
+where
+    T: Default,
+    O: Order,
+{
+    /// Constructs a new [`Matrix<T, O>`] with the specified shape, filled with the
+    /// default value.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::SizeOverflow`] if the size of the shape exceeds [`usize::MAX`].
+    /// - [`Error::CapacityOverflow`] if the required capacity in bytes exceeds [`isize::MAX`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::{Matrix, matrix};
+    ///
+    /// let matrix = Matrix::<i32>::from_default((2, 3))?;
+    /// assert_eq!(matrix, matrix![[0, 0, 0], [0, 0, 0]]);
+    /// #
+    /// # Ok::<(), matreex::Error>(())
+    /// ```
+    ///
+    /// [`Error::SizeOverflow`]: crate::error::Error::SizeOverflow
+    /// [`Error::CapacityOverflow`]: crate::error::Error::CapacityOverflow
+    pub fn from_default<S>(shape: S) -> Result<Self>
+    where
+        S: AsShape,
+    {
+        let (layout, size) = Layout::from_shape(shape)?;
+        let mut data = Vec::with_capacity(size);
+        data.resize_with(size, T::default);
         Ok(Self { layout, data })
     }
 }
@@ -205,53 +215,6 @@ mod tests {
     }
 
     #[test]
-    fn test_from_default() -> Result<()> {
-        dispatch_unary! {{
-            let shape = Shape::new(2, 3);
-            let matrix = Matrix::<i32, O>::from_default(shape)?;
-            let expected = matrix![[0, 0, 0], [0, 0, 0]];
-            assert_eq!(matrix, expected);
-
-            let shape = Shape::new(2, usize::MAX);
-            let error = Matrix::<i32, O>::from_default(shape).unwrap_err();
-            assert_eq!(error, Error::SizeOverflow);
-
-            let shape = Shape::new(1, usize::MAX);
-            let error = Matrix::<i32, O>::from_default(shape).unwrap_err();
-            assert_eq!(error, Error::CapacityOverflow);
-
-            // Unable to cover.
-            // let shape = Shape::new(1, usize::MAX);
-            // assert!(Matrix::<(), O>::from_default(shape).is_ok());
-        }}
-
-        Ok(())
-    }
-
-    #[test]
-    fn test_from_value() -> Result<()> {
-        dispatch_unary! {{
-            let shape = Shape::new(2, 3);
-            let matrix = Matrix::<i32, O>::from_value(shape, 0)?;
-            let expected = matrix![[0, 0, 0], [0, 0, 0]];
-            assert_eq!(matrix, expected);
-
-            let shape = Shape::new(2, usize::MAX);
-            let error = Matrix::<i32, O>::from_value(shape, 0).unwrap_err();
-            assert_eq!(error, Error::SizeOverflow);
-
-            let shape = Shape::new(1, usize::MAX);
-            let error = Matrix::<i32, O>::from_value(shape, 0).unwrap_err();
-            assert_eq!(error, Error::CapacityOverflow);
-
-            let shape = Shape::new(1, usize::MAX);
-            assert!(Matrix::<(), O>::from_value(shape, ()).is_ok());
-        }}
-
-        Ok(())
-    }
-
-    #[test]
     fn test_from_fn() -> Result<()> {
         dispatch_unary! {{
             let shape = Shape::new(2, 3);
@@ -285,6 +248,53 @@ mod tests {
             // Unable to cover.
             // let shape = Shape::new(1, usize::MAX);
             // assert!(Matrix::<(), O>::from_fn(shape, |_| ()).is_ok());
+        }}
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_from_value() -> Result<()> {
+        dispatch_unary! {{
+            let shape = Shape::new(2, 3);
+            let matrix = Matrix::<i32, O>::from_value(shape, 0)?;
+            let expected = matrix![[0, 0, 0], [0, 0, 0]];
+            assert_eq!(matrix, expected);
+
+            let shape = Shape::new(2, usize::MAX);
+            let error = Matrix::<i32, O>::from_value(shape, 0).unwrap_err();
+            assert_eq!(error, Error::SizeOverflow);
+
+            let shape = Shape::new(1, usize::MAX);
+            let error = Matrix::<i32, O>::from_value(shape, 0).unwrap_err();
+            assert_eq!(error, Error::CapacityOverflow);
+
+            let shape = Shape::new(1, usize::MAX);
+            assert!(Matrix::<(), O>::from_value(shape, ()).is_ok());
+        }}
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_from_default() -> Result<()> {
+        dispatch_unary! {{
+            let shape = Shape::new(2, 3);
+            let matrix = Matrix::<i32, O>::from_default(shape)?;
+            let expected = matrix![[0, 0, 0], [0, 0, 0]];
+            assert_eq!(matrix, expected);
+
+            let shape = Shape::new(2, usize::MAX);
+            let error = Matrix::<i32, O>::from_default(shape).unwrap_err();
+            assert_eq!(error, Error::SizeOverflow);
+
+            let shape = Shape::new(1, usize::MAX);
+            let error = Matrix::<i32, O>::from_default(shape).unwrap_err();
+            assert_eq!(error, Error::CapacityOverflow);
+
+            // Unable to cover.
+            // let shape = Shape::new(1, usize::MAX);
+            // assert!(Matrix::<(), O>::from_default(shape).is_ok());
         }}
 
         Ok(())

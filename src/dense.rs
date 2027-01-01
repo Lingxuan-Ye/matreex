@@ -333,76 +333,6 @@ where
         self
     }
 
-    /// Returns `true` if the matrix contains an element with the given value.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::matrix;
-    ///
-    /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
-    /// assert!(!matrix.contains(&0));
-    /// assert!(matrix.contains(&5));
-    /// ```
-    pub fn contains(&self, value: &T) -> bool
-    where
-        T: PartialEq,
-    {
-        self.data.contains(value)
-    }
-
-    /// Overwrites the overlapping part of this matrix with `src`, leaving the
-    /// non-overlapping part unchanged.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use matreex::matrix;
-    ///
-    /// let mut dst = matrix![[0, 0, 0], [0, 0, 0]];
-    /// let src = matrix![[1, 1], [1, 1], [1, 1]];
-    /// dst.overwrite(&src);
-    /// assert_eq!(dst, matrix![[1, 1, 0], [1, 1, 0]]);
-    /// ```
-    pub fn overwrite<P>(&mut self, src: &Matrix<T, P>) -> &mut Self
-    where
-        T: Clone,
-        P: Order,
-    {
-        let src_stride = src.stride();
-        let dst_stride = self.stride();
-
-        if O::KIND == P::KIND {
-            let major = usize::min(self.major(), src.major());
-            let minor = usize::min(self.minor(), src.minor());
-            for i in 0..major {
-                let src_lower = i * src_stride.major();
-                let src_upper = src_lower + minor * src_stride.minor();
-                let dst_lower = i * dst_stride.major();
-                let dst_upper = dst_lower + minor * dst_stride.minor();
-                unsafe {
-                    let src = src.data.get_unchecked(src_lower..src_upper);
-                    let dst = self.data.get_unchecked_mut(dst_lower..dst_upper);
-                    dst.clone_from_slice(src);
-                }
-            }
-        } else {
-            let major = usize::min(self.major(), src.minor());
-            let minor = usize::min(self.minor(), src.major());
-            for i in 0..major {
-                let dst_lower = i * dst_stride.major();
-                let dst_upper = dst_lower + minor * dst_stride.minor();
-                unsafe {
-                    let src = src.data.iter().skip(i).step_by(src_stride.major());
-                    let dst = self.data.get_unchecked_mut(dst_lower..dst_upper).iter_mut();
-                    dst.zip(src).for_each(|(dst, src)| *dst = src.clone());
-                }
-            }
-        }
-
-        self
-    }
-
     /// Applies a closure to each element, modifying the matrix in-place.
     ///
     /// # Examples
@@ -504,6 +434,84 @@ where
     pub fn clear(&mut self) -> &mut Self {
         self.layout = Layout::default();
         self.data.clear();
+        self
+    }
+}
+
+impl<T, O> Matrix<T, O>
+where
+    T: PartialEq,
+    O: Order,
+{
+    /// Returns `true` if the matrix contains an element with the given value.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::matrix;
+    ///
+    /// let matrix = matrix![[1, 2, 3], [4, 5, 6]];
+    /// assert!(!matrix.contains(&0));
+    /// assert!(matrix.contains(&5));
+    /// ```
+    pub fn contains(&self, value: &T) -> bool {
+        self.data.contains(value)
+    }
+}
+
+impl<T, O> Matrix<T, O>
+where
+    T: Clone,
+    O: Order,
+{
+    /// Overwrites the overlapping part of this matrix with `src`, leaving the
+    /// non-overlapping part unchanged.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use matreex::matrix;
+    ///
+    /// let mut dst = matrix![[0, 0, 0], [0, 0, 0]];
+    /// let src = matrix![[1, 1], [1, 1], [1, 1]];
+    /// dst.overwrite(&src);
+    /// assert_eq!(dst, matrix![[1, 1, 0], [1, 1, 0]]);
+    /// ```
+    pub fn overwrite<P>(&mut self, src: &Matrix<T, P>) -> &mut Self
+    where
+        P: Order,
+    {
+        let src_stride = src.stride();
+        let dst_stride = self.stride();
+
+        if O::KIND == P::KIND {
+            let major = usize::min(self.major(), src.major());
+            let minor = usize::min(self.minor(), src.minor());
+            for i in 0..major {
+                let src_lower = i * src_stride.major();
+                let src_upper = src_lower + minor * src_stride.minor();
+                let dst_lower = i * dst_stride.major();
+                let dst_upper = dst_lower + minor * dst_stride.minor();
+                unsafe {
+                    let src = src.data.get_unchecked(src_lower..src_upper);
+                    let dst = self.data.get_unchecked_mut(dst_lower..dst_upper);
+                    dst.clone_from_slice(src);
+                }
+            }
+        } else {
+            let major = usize::min(self.major(), src.minor());
+            let minor = usize::min(self.minor(), src.major());
+            for i in 0..major {
+                let dst_lower = i * dst_stride.major();
+                let dst_upper = dst_lower + minor * dst_stride.minor();
+                unsafe {
+                    let src = src.data.iter().skip(i).step_by(src_stride.major());
+                    let dst = self.data.get_unchecked_mut(dst_lower..dst_upper).iter_mut();
+                    dst.zip(src).for_each(|(dst, src)| *dst = src.clone());
+                }
+            }
+        }
+
         self
     }
 }
@@ -724,55 +732,6 @@ mod tests {
     }
 
     #[test]
-    fn test_contains() {
-        dispatch_unary! {{
-            let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
-            assert!(!matrix.contains(&0));
-            assert!(matrix.contains(&1));
-            assert!(matrix.contains(&2));
-            assert!(matrix.contains(&3));
-            assert!(matrix.contains(&4));
-            assert!(matrix.contains(&5));
-            assert!(matrix.contains(&6));
-        }}
-    }
-
-    #[test]
-    fn test_overwrite() {
-        dispatch_binary! {{
-            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
-            let src = matrix![[1, 2]].with_order::<P>();
-            dst.overwrite(&src);
-            let expected = matrix![[1, 2, 0], [0, 0, 0]];
-            assert_eq!(dst, expected);
-
-            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
-            let src = matrix![[1, 2], [3, 4]].with_order::<P>();
-            dst.overwrite(&src);
-            let expected = matrix![[1, 2, 0], [3, 4, 0]];
-            assert_eq!(dst, expected);
-
-            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
-            let src = matrix![[1, 2], [3, 4], [5, 6]].with_order::<P>();
-            dst.overwrite(&src);
-            let expected = matrix![[1, 2, 0], [3, 4, 0]];
-            assert_eq!(dst, expected);
-
-            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
-            let src = matrix![[1, 2, 3]].with_order::<P>();
-            dst.overwrite(&src);
-            let expected = matrix![[1, 2, 3], [0, 0, 0]];
-            assert_eq!(dst, expected);
-
-            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
-            let src = matrix![[1, 2, 3, 4]].with_order::<P>();
-            dst.overwrite(&src);
-            let expected = matrix![[1, 2, 3], [0, 0, 0]];
-            assert_eq!(dst, expected);
-        }}
-    }
-
-    #[test]
     fn test_apply() {
         dispatch_unary! {{
             let mut matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
@@ -829,6 +788,55 @@ mod tests {
             assert_eq!(matrix.ncols(), 0);
             assert!(matrix.is_empty());
             assert!(matrix.capacity() >= 6);
+        }}
+    }
+
+    #[test]
+    fn test_contains() {
+        dispatch_unary! {{
+            let matrix = matrix![[1, 2, 3], [4, 5, 6]].with_order::<O>();
+            assert!(!matrix.contains(&0));
+            assert!(matrix.contains(&1));
+            assert!(matrix.contains(&2));
+            assert!(matrix.contains(&3));
+            assert!(matrix.contains(&4));
+            assert!(matrix.contains(&5));
+            assert!(matrix.contains(&6));
+        }}
+    }
+
+    #[test]
+    fn test_overwrite() {
+        dispatch_binary! {{
+            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
+            let src = matrix![[1, 2]].with_order::<P>();
+            dst.overwrite(&src);
+            let expected = matrix![[1, 2, 0], [0, 0, 0]];
+            assert_eq!(dst, expected);
+
+            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
+            let src = matrix![[1, 2], [3, 4]].with_order::<P>();
+            dst.overwrite(&src);
+            let expected = matrix![[1, 2, 0], [3, 4, 0]];
+            assert_eq!(dst, expected);
+
+            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
+            let src = matrix![[1, 2], [3, 4], [5, 6]].with_order::<P>();
+            dst.overwrite(&src);
+            let expected = matrix![[1, 2, 0], [3, 4, 0]];
+            assert_eq!(dst, expected);
+
+            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
+            let src = matrix![[1, 2, 3]].with_order::<P>();
+            dst.overwrite(&src);
+            let expected = matrix![[1, 2, 3], [0, 0, 0]];
+            assert_eq!(dst, expected);
+
+            let mut dst = matrix![[0, 0, 0], [0, 0, 0]].with_order::<O>();
+            let src = matrix![[1, 2, 3, 4]].with_order::<P>();
+            dst.overwrite(&src);
+            let expected = matrix![[1, 2, 3], [0, 0, 0]];
+            assert_eq!(dst, expected);
         }}
     }
 }
